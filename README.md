@@ -1,5 +1,7 @@
 # SocratIA
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25547250.svg)](https://doi.org/10.5281/zenodo.25547250)
+
 Convierte los apuntes de una asignatura universitaria en micropíldoras con tutor socrático. Aplicación web de un solo fichero, para profesorado de cualquier universidad.
 
 **Usar la app:** https://fborrasumh.github.io/socratia/
@@ -79,7 +81,7 @@ Fernando Borrás Rocher (Universidad Miguel Hernández de Elche), ORCID [0000-00
 
 ## Cómo citar
 
-Borrás Rocher, F. (2026). *SocratIA* (v1.1.0) [Software]. (DOI en trámite)
+Borrás Rocher, F. (2026). *SocratIA* (v1.1.0) [Software]. https://doi.org/10.5281/zenodo.25547250
 
 ## Licencia
 
