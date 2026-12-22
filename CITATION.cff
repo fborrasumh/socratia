@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Si usas este software, cítalo así."
+title: "SocratIA"
+abstract: "Convierte la guía docente y los apuntes de una asignatura en micropíldoras con preguntas verificadas y tutor socrático, mediante un grafo de tareas de IA en el navegador."
+type: software
+version: "1.1.0"
+date-released: "2026-12-22"
+license: MIT
+url: "https://fborrasumh.github.io/socratia/"
+repository-code: "https://github.com/fborrasumh/socratia"
+authors:
+  - family-names: "Borrás Rocher"
+    given-names: "Fernando"
+    affiliation: "Universidad Miguel Hernández de Elche"
+    orcid: "https://orcid.org/0000-0002-5519-4573"

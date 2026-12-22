@@ -1,0 +1,71 @@
+{
+  "slug": "socratia",
+  "name": "SocratIA",
+  "tagline": "Convierte tu asignatura en micropíldoras con tutor socrático",
+  "description": "De la guía docente y los apuntes a una app de asignatura con micropíldoras, preguntas verificadas y tutor socrático. La construye un grafo de tareas de IA en el navegador y la aprueba el profesorado.",
+  "eyebrow": "Para profesorado universitario · de cualquier universidad",
+  "h1": "Tu asignatura, *con un tutor que pregunta*",
+  "lede": "Sube tu guía docente y tus apuntes. Un grafo de tareas de IA prepara micropíldoras, el código y tres revisores las ponen a prueba, y tú decides cuáles llegan a tus estudiantes.",
+  "logo_icon": "chat",
+  "ia": true,
+  "lang": "es",
+  "langs": [
+    "es",
+    "en",
+    "pt"
+  ],
+  "capture_src": true,
+  "app_js": [
+    "grafo.js",
+    "material.js",
+    "ejemplo.js",
+    "app.js",
+    "estudiante.js",
+    "arranque.js"
+  ],
+  "i18n": {
+    "en": {
+      "title": "SocratIA · Turn your course into micro-lessons with a Socratic tutor",
+      "eyebrow": "For university teachers · at any university",
+      "h1": "Your course, *with a tutor that asks*",
+      "lede": "Upload your syllabus and your notes. A graph of AI tasks prepares micro-lessons, the code and three reviewers put them to the test, and you decide which ones reach your students."
+    },
+    "pt": {
+      "title": "SocratIA · Transforme a sua unidade curricular em micropílulas com tutor socrático",
+      "eyebrow": "Para docentes universitários · de qualquer universidade",
+      "h1": "A sua unidade curricular, *com um tutor que pergunta*",
+      "lede": "Carregue o programa e os seus apontamentos. Um grafo de tarefas de IA prepara micropílulas, o código e três revisores põem-nas à prova, e decide quais chegam aos seus estudantes."
+    }
+  },
+  "authors": [
+    {
+      "name": "Fernando Borrás Rocher",
+      "orcid": "0000-0002-5519-4573",
+      "affiliation": "Universidad Miguel Hernández de Elche"
+    }
+  ],
+  "idea_credit": "",
+  "catalog": {
+    "cat": "doc",
+    "icon": "ti-messages",
+    "sub_es": "Tu asignatura con tutor socrático",
+    "desc_es": "De la guía docente y los apuntes a una app de asignatura con micropíldoras, preguntas verificadas y tutor socrático.",
+    "sub_en": "Your course with a Socratic tutor",
+    "desc_en": "From the syllabus and notes to a course app with micro-lessons, verified questions and a Socratic tutor.",
+    "tit_es": "SocratIA",
+    "comp_es": "Guía y apuntes → app de asignatura",
+    "tit_en": "SocratIA",
+    "comp_en": "Syllabus and notes → course app"
+  },
+  "modules": [
+    "00-utils",
+    "10-persist",
+    "20-providers",
+    "30-verify",
+    "40-extract",
+    "50-transcribe",
+    "60-nav",
+    "65-i18n",
+    "70-report"
+  ]
+}

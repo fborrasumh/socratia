@@ -1,0 +1,57 @@
+/* Pruebas de la lógica pura del grafo:  node tests/grafo_test.js */
+const vm = require('vm'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
+const c = vm.createContext({console, window: {}, document: {getElementById: () => null, querySelectorAll: () => []}, setTimeout, clearTimeout, TextEncoder, t: x => x});
+const lee = f => fs.readFileSync(path.join(R, f), 'utf8');
+vm.runInContext([lee('forja/js/00-utils.js'), lee('forja/js/30-verify.js'), lee('src/grafo.js'), lee('src/ejemplo.js'), 'this.X={trocea,contrato,baraja,veredicto,corre,validaOrden,estima,curso,parecido,agenteEjemplo,guiaEj,EJ,esFiel,Paro,P,wc,norm,sinSoplo,tocaRepaso}'].join('\n'), c);
+const X = c.X; let n = 0, mal = 0; const ok = (b, m) => { n++; if (!b) { mal++; console.log('  ✗', m); } };
+const sec = s => console.log('·', s);
+(async () => {
+  for (const l of ['es', 'en', 'pt']) {
+    sec('ejemplo completo · ' + l); const e = X.EJ[l];
+    const {frags} = X.trocea([{nombre: e.doc, texto: e.tx.join('\n\n')}]); ok(frags.length === 5, l + ': 5 fragmentos, hay ' + frags.length);
+    const ras = e.ras.map((x, i) => ({id: 'RA' + (i + 1), texto: x})), ag = X.agenteEjemplo(e), pet = [], evs = [];
+    ras.forEach(r => ok(X.esFiel(X.guiaEj(e), r.texto), 'RA en la guía'));
+    const r = await X.corre({frags, ras, cfg: {idioma: l, min: 1, ctx: e.asig}, nodo: async q => { pet.push(q); const o = ag(q); if (!o) throw Error('sin respuesta para ' + q.id); return JSON.parse(JSON.stringify(o)); }, ev: x => evs.push(x)});
+    ok(r.items.length === 4 && r.items.every(i => i.estado === 'ok'), l + ': 4 aceptadas: ' + JSON.stringify(r.items.map(i => [i.id, i.f, i.estado, i.ver.mot])));
+    ok(r.inf.rutas.F5 === 'descartar' && !pet.some(q => q.id.includes('F5')), 'F5 descartado sin gastar más');
+    ok(evs.some(x => x.id === 'gen:F2' && x.mal.includes('cita')), 'cita inventada detectada');
+    ok(evs.some(x => x.id === 'cor:F4' && x.mal), 'pregunta ambigua detectada'); ok(r.items.find(i => i.f === 'F4').rep, 'F4 reparada');
+    ok(r.inf.rondas === 1 && r.items.find(i => i.f === 'F3').hueco, 'hueco RA3 recuperado');
+    ok(JSON.stringify(r.inf.huecos) === '[{"ra":"RA5","hay":0}]', 'RA5 sin cubrir: ' + JSON.stringify(r.inf.huecos));
+    ok(r.inf.ordenIA && r.mods.length === 2, 'módulos'); ok(r.items.every(i => !i.avisos.length), 'sin avisos ' + JSON.stringify(r.items.map(i => i.avisos)));
+    ok(pet.filter(q => q.id.startsWith('cor')).every(q => !/correcta es|"c":/.test(q.prompt)), 'el revisor no recibe la clave');
+  }
+  sec('trocear');
+  const w = (k, s = 'palabra') => Array.from({length: k}, (_, i) => s + i % 7).join(' ');
+  let r = X.trocea([{nombre: 'a.txt', texto: w(2000)}]); ok(r.frags.every(f => f.w <= 420) && r.frags.reduce((a, f) => a + f.w, 0) === 2000, 'texto sin puntos ni párrafos: no se pierde nada');
+  r = X.trocea([{nombre: 'a', texto: Array.from({length: 30}, (_, i) => `Frase número ${i} ${w(12)}.`).join('\n\n')}]); ok(r.frags.every(f => f.w <= 420 && f.w >= 25), 'párrafos cortos se agrupan');
+  r = X.trocea([{nombre: 'p.pptx', texto: Array.from({length: 12}, (_, i) => `## Diapositiva ${i + 1}\nTema ${i}\n${w(30)}`).join('\n\n')}]); ok(r.frags.length >= 3 && r.frags.every(f => !/^Diapositiva/.test(f.t)), 'diapositivas: ' + r.frags.map(f => f.t + f.w));
+  ok(X.trocea([{nombre: 'v', texto: ''}]).frags.length === 0, 'vacío');
+  r = X.trocea([{nombre: 'm', texto: `⟦t:12⟧\n\n${w(80)}.\n\n⟦i:a1⟧\n\n${w(80)}.\n\nUn título suelto\n\n⟦i:b2⟧`}]); ok(JSON.stringify(r.frags.map(f => [f.im, f.tm])) === '[[[[1,"a1"],[2,"b2"]],12]]', 'marcas de imagen y vídeo: ' + JSON.stringify(r.frags.map(f => [f.im, f.tm])));
+  sec('contrato');
+  const e = X.EJ.es, f = {x: e.tx[1], t: 'x'}, b = e.it.F2, er = m => X.contrato({...b, ...m}, f, ['RA2']).errs.join();
+  ok(er({}) === '', 'válida'); ok(er({o: ['a', 'b']}).includes('opciones'), 'dos opciones'); ok(er({o: ['a', 'A', 'b']}).includes('opciones'), 'repetidas'); ok(er({c: 5}).includes('correcta'), 'índice'); ok(er({c: null}).includes('correcta') && er({c: 'x'}).includes('correcta'), 'índice no numérico');
+  ok(er({cita: 'El valor p es siempre mayor que el efecto'}) === 'cita', 'cita falsa'); ok(er({pistas: ['uno', 'es ' + b.o[0]]}).includes('sopla'), 'pista que sopla'); ok(X.contrato(null, f, ['RA2']).errs.length > 4, 'null');
+  ok(X.contrato({...b, sol: 'Un 37 % de los casos'}, f, ['RA2']).avisos[0][0] === 'cifras', 'cifra nueva');
+  const pos = [0, 0, 0]; for (let i = 0; i < 900; i++) { const y = X.baraja({o: ['a', 'b', 'c'], fb: ['A', 'B', 'C'], c: 0}, 's' + i); pos[y.c]++; ok(y.o[y.c] === 'a' && y.fb[y.c] === 'A', 'baraja coherente'); } ok(pos.every(x => x > 240), 'baraja equilibrada ' + pos);
+  sec('veredicto');
+  const v = (a, b2, d) => X.veredicto({c: 1}, a, b2, d).estado, si = {pasa: true}, no = {pasa: false}, bien = {respuesta: 1, unica: true};
+  ok(v(bien, si, si) === 'ok', '3/3'); ok(v(bien, no, si) === 'ok', '2/3'); ok(v(bien, no, no) === 'rechazada', '1/3'); ok(v({respuesta: 0, unica: true}, si, si) === 'rechazada', 'la corrección veta'); ok(v({respuesta: 1, unica: false}, si, si) === 'rechazada', 'no única'); ok(v(null, si, si) === 'dudosa', 'sin revisor de corrección'); ok(v(bien, null, null) === 'dudosa', 'faltan dos'); ok(v(bien, null, no) === 'dudosa', 'falta uno y otro no');
+  sec('fallos, tope y ciclo');
+  const {frags} = X.trocea([{nombre: 'd', texto: e.tx.slice(0, 4).join('\n\n')}]), ras = e.ras.slice(0, 4).map((x, i) => ({id: 'RA' + (i + 1), texto: x})), ag = X.agenteEjemplo(e), base = {frags, ras, cfg: {idioma: 'es', min: 1, ctx: e.asig}};
+  r = await X.corre({...base, nodo: async q => q.id.includes('F1') ? null : ag(q)}); ok(r.items.length === 3 && !r.inf.parcial, 'un nodo caído no tumba el resto: ' + r.items.length); ok(r.inf.huecos[0].ra === 'RA1', 'y se declara el hueco');
+  r = await X.corre({...base, nodo: async () => null}); ok(r.items.length === 0 && r.inf.huecos.length === 4, 'todo caído: termina');
+  let k = 0; r = await X.corre({...base, nodo: async q => { if (++k > 6) throw new X.Paro('tope'); return ag(q); }}); ok(r.inf.parcial === 'tope' && r.items.every(i => ['ok', 'dudosa', 'rechazada'].includes(i.estado)), 'tope: resultado parcial ' + r.items.map(i => i.estado)); ok(k < 40, 'tras el tope no sigue pidiendo');
+  k = 0; const terco = q => { k++; return q.id.startsWith('enr') ? ag(q) : q.id.startsWith('cor') ? {respuesta: -1, unica: true, motivo: 'no'} : /^(gen|rep)/.test(q.id) ? {...e.it[q.f], c: 0} : {pasa: true}; };
+  r = await X.corre({...base, cfg: {...base.cfg, min: 3}, nodo: async q => terco(q)}); ok(r.inf.rondas <= 3 && k < 200, `todo rechazado: el ciclo termina (${r.inf.rondas} rondas, ${k} llamadas)`); ok(r.items.every(i => i.estado === 'rechazada'), 'todas rechazadas');
+  r = await X.corre({...base, nodo: async q => q.id.startsWith('orden') ? {modulos: [{t: 'x', ids: ['M1', 'M1', 'M99']}]} : ag(q)}); ok(!r.inf.ordenIA && r.mods.flatMap(m => m.ids).length === r.items.length, 'orden inválido: el código usa el de los apuntes');
+  let malo = null; try { await X.corre({...base, nodo: async () => { throw new TypeError('error de programa'); }}); } catch (x) { malo = x; } ok(malo && malo.name === 'TypeError', 'un error de programa no se oculta');
+  sec('paralelismo'); let act = 0, max = 0; const t0 = Date.now(); await X.corre({...base, nodo: async q => { act++; max = Math.max(max, act); await new Promise(z => setTimeout(z, 20)); act--; return ag(q); }}); ok(max >= 4, 'varios a la vez: ' + max); console.log(`    ${max} nodos a la vez, ${Date.now() - t0} ms`);
+  sec('tutor sin soplo');
+  const q = {o: b.o, c: 0}; ok(X.sinSoplo('Piensa en los datos. La respuesta correcta es la primera. ¿Qué se supone?', q).tx === 'Piensa en los datos. ¿Qué se supone?', 'frase delatora'); ok(X.sinSoplo(b.o[0] + '.', q).tx === '', 'texto de la opción'); ok(X.sinSoplo('¿De qué habla cada opción?', q).quitadas === 0, 'pregunta normal intacta'); ok(X.sinSoplo('The correct answer is B. Why?', q).tx === 'Why?' && X.sinSoplo('Escolha a opção 2. Porquê?', q).tx === 'Porquê?', 'en/pt');
+  ok(X.tocaRepaso({ok: true, ts: 0, rv: 0}, 25 * 36e5) && !X.tocaRepaso({ok: true, ts: 0, rv: 1}, 25 * 36e5) && !X.tocaRepaso({ok: false, ts: 0}, 1e12), 'repaso espaciado');
+  sec('curso exportado'); r = await X.corre({...base, nodo: async q => ag(q)}); r.items.forEach((i, j) => i.apr = j !== 0);
+  const cu = X.curso({items: r.items, frags, mods: r.mods, asig: e.asig, ra: ras.map(x => ({...x, on: true}))}); ok(cu.items.length === 3 && !JSON.stringify(cu).includes(r.items[0].p), 'solo lo aprobado'); ok(cu.mods.flatMap(m => m.ids).length === 3 && !('ver' in cu.items[0]), 'módulos sin huérfanas ni datos internos');
+  const es = X.estima(frags, ras); ok(es.ll > 10 && es.total > 5000, 'estimación'); console.log('    estimación 4 fragmentos:', JSON.stringify(es));
+  console.log(`${n - mal}/${n} correctas`); process.exit(mal ? 1 : 0);
+})();
