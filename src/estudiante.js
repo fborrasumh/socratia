@@ -56,9 +56,9 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-abre
 
 /* la lectura: párrafos, fórmulas, figuras en su sitio y, si salió de una página escaneada o con dibujos, el original a un toque */
 function lectura(f, img) {
-  const u = f.url && f.tm !== undefined ? f.url + (/youtu\.?be/.test(f.url) ? (f.url.includes('?') ? '&' : '?') + `t=${f.tm}s` : `#t=${f.tm}`) : '';
+  const nb = f.url && f.tm === undefined, u = nb ? f.url : f.url ? f.url + (/youtu\.?be/.test(f.url) ? (f.url.includes('?') ? '&' : '?') + `t=${f.tm}s` : `#t=${f.tm}`) : '';
   const fig = k => (f.im || []).filter(x => x[0] === k).map(([, id]) => { const g = img(id); return !g ? '' : g.p ? `<details class="nu-tr"><summary>${esc(t('Ver la página original'))}</summary><img src="${g.d}" alt="${esc(t('Página original de los apuntes; su texto está en la lectura'))}"></details>` : `<figure><img src="${g.d}" alt="${esc(t('Figura de los apuntes'))}"></figure>`; }).join('');
-  return (u ? `<p><a class="btn btn-ghost btn-sm" href="${esc(u)}" target="_blank" rel="noopener">${ico('play')}<span>${esc(t('Ver el vídeo desde {0}', mmss(f.tm)))}</span></a></p>` : '') + fig(0) + f.x.split('\n\n').map((p, k) => `<p>${fm(p)}</p>${fig(k + 1)}`).join('');
+  return (u ? `<p><a class="btn btn-ghost btn-sm" href="${esc(u)}" target="_blank" rel="noopener">${ico('play')}<span>${esc(nb ? t('Abrir el cuaderno') : t('Ver el vídeo desde {0}', mmss(f.tm)))}</span></a></p>` : '') + fig(0) + f.x.split('\n\n').map((p, k) => (/^```/.test(p) ? fm(p) : `<p>${fm(p)}</p>`) + fig(k + 1)).join('');
 }
 
 /* ── micropíldora ── */

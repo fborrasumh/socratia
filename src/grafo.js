@@ -32,6 +32,12 @@ function trocea(docs, L = LIM) {
     for (const bl of String(d.texto || '').replace(/\r/g, '').split(/\n\s*\n/)) {
       const mk = bl.trim().match(/^⟦([it]):(\w+)⟧$/);   // marcas: imagen en este punto · segundo del vídeo
       if (mk) { if (mk[1] === 't') seg = +mk[2]; else { if (!cur) nuevo(tit); cur.im.push([cur.pars.length, mk[2]]); } continue; }
+      if (/^\s*```/.test(bl)) {   // código: un bloque se conserva tal cual, con sus líneas y su sangría
+        const l = bl.trim().split('\n'), abre = l[0], cu = l.slice(1, /^```/.test(l.at(-1)) ? -1 : undefined), tr = []; let c = [];
+        for (const x of cu) { if (c.length && wc(c.join(' ')) + wc(x) > L.max) { tr.push(c); c = []; } c.push(x); } if (c.length) tr.push(c);
+        for (const x of tr) { const n = wc(x.join(' ')); if (cur && cur.w && cur.w + n > L.max) { const h = cur.tit; cierra(); nuevo(h); } if (!cur) nuevo(tit); cur.pars.push([abre, ...x, '```'].join('\n')); cur.w += n; }
+        continue;
+      }
       let ls = bl.split('\n').map(x => x.trim()).filter(Boolean);
       while (ls.length && esTitulo(ls[0]) && (ls.length > 1 || /^#/.test(ls[0]) || wc(ls[0]) <= 12)) {
         const h = limpiaTit(ls[0]); ls = ls.slice(1);
@@ -39,7 +45,7 @@ function trocea(docs, L = LIM) {
         if (!cur || cur.w >= L.min) { cierra(); tit = h; nuevo(h); } else { cur.pars.push(h); cur.w += wc(h); if (!cur.tit) cur.tit = h; }
       }
       if (!ls.length) continue;
-      const lista = ls.some(x => /^([-*•]|\d+[.)])\s/.test(x));
+      const lista = ls.some(x => /^([-*•]|\d+[.)])\s|^\|/.test(x));
       for (const p of parteLargo(ls.join(lista ? '\n' : ' '), L.max)) {
         const n = wc(p);
         if (cur && cur.w && (cur.w + n > L.max || cur.w >= L.obj)) { const h = cur.tit; cierra(); nuevo(h); }
@@ -49,7 +55,7 @@ function trocea(docs, L = LIM) {
     }
     cierra();
     for (let i = de.length - 1; i > 0; i--) if (de[i].w < L.min && de[i - 1].w + de[i].w <= L.max + L.min) { const m = de[i].tit && de[i].tit !== de[i - 1].tit ? 1 : 0, b = de[i - 1].pars.length + m; de[i - 1].im.push(...de[i].im.map(([k, x]) => [k + b, x])); de[i - 1].pars.push(...(de[i].tit && de[i].tit !== de[i - 1].tit ? [de[i].tit] : []), ...de[i].pars); de[i - 1].w += de[i].w; de.splice(i, 1); }
-    de.forEach(f => { if (f.w < 25) { sueltas++; return; } out.push({id: 'F' + (out.length + 1), d: di, doc: d.nombre || '', t: f.tit || f.pars[0].split(/\s+/).slice(0, 7).join(' ') + '…', x: f.pars.join('\n\n'), w: f.w, ...(f.im.length ? {im: f.im} : {}), ...(f.tm !== undefined ? {tm: f.tm} : {}), ...(d.url ? {url: d.url} : {}), ...(d.tr ? {tr: true} : {})}); });
+    de.forEach(f => { if (f.w < 25) { sueltas++; return; } out.push({id: 'F' + (out.length + 1), d: di, doc: d.nombre || '', t: f.tit || (f.pars.find(p => !/^```/.test(p)) || f.pars[0].replace(/```\w*|[#%]/g, '').trim()).split(/\s+/).slice(0, 7).join(' ') + '…', x: f.pars.join('\n\n'), w: f.w, ...(f.im.length ? {im: f.im} : {}), ...(f.tm !== undefined ? {tm: f.tm} : {}), ...(d.url ? {url: d.url} : {}), ...(d.tr ? {tr: true} : {})}); });
   });
   return {frags: out, sueltas};
 }
@@ -106,7 +112,7 @@ GUÍA DOCENTE:
 ${guia}`,
   enruta: (fs, ras) => `Clasifica cada fragmento de unos apuntes universitarios.
 Devuelve SOLO este JSON: {"f":[{"id":"F1","tipo":"concepto","ra":["RA1"]}]}
-- tipo: "concepto" (explica ideas), "procedimiento" (enseña a hacer o calcular algo) o "descartar" (índice, bibliografía, normas del curso, agradecimientos o texto sin contenido que aprender).
+- tipo: "concepto" (explica ideas), "procedimiento" (enseña a hacer, calcular o programar algo) o "descartar" (índice, bibliografía, normas del curso, agradecimientos o texto sin contenido que aprender).
 - ra: resultados de aprendizaje que el fragmento ayuda de verdad a conseguir, el principal primero. Lista vacía si ninguno.
 Incluye todos los fragmentos, cada uno una vez.
 
@@ -121,7 +127,7 @@ Devuelve SOLO este JSON:
 Reglas: una sola opción correcta («c» es su índice); las tres de longitud parecida; las incorrectas recogen errores que cometen de verdad los estudiantes; las pistas orientan sin decir la respuesta; nada que no esté en el fragmento.
 "ra" debe ser uno de estos:
 ${listaRA(ras)}
-${evita.length ? `No repitas estas preguntas ya hechas:\n${evita.map(x => '- ' + x).join('\n')}\n` : ''}${previa ? `Versión anterior, que hay que corregir:\n${JSON.stringify(previa)}\n` : ''}${corrige ? `Corrige estos problemas: ${corrige}.\n` : ''}${idiomaCurso(l)}
+${/```/.test(f.x) ? 'El fragmento lleva código: pregunta qué hace, qué devuelve, por qué falla o cómo se interpreta su salida, no detalles de sintaxis. Las líneas necesarias van dentro de la pregunta, entre ``` y ```. No afirmes una salida que no aparezca en el fragmento.\n' : ''}${evita.length ? `No repitas estas preguntas ya hechas:\n${evita.map(x => '- ' + x).join('\n')}\n` : ''}${previa ? `Versión anterior, que hay que corregir:\n${JSON.stringify(previa)}\n` : ''}${corrige ? `Corrige estos problemas: ${corrige}.\n` : ''}${idiomaCurso(l)}
 
 FRAGMENTO:
 ${f.x}`,

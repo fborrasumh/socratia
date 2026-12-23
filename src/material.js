@@ -85,6 +85,41 @@ async function leePdf(file, doc, prog) {
   return out.join('\n\n');
 }
 
+/* ── cuadernos Jupyter: celdas de texto, código y salidas ya guardadas (texto e imágenes). No se ejecuta nada ── */
+const junta = x => Array.isArray(x) ? x.join('') : String(x ?? ''), bloque = (s, l = '') => { const x = s.replace(/\r/g, '').split('\n').map(y => y.trimEnd()).filter(Boolean).join('\n').replace(/```/g, "'''"); return x ? '```' + l + '\n' + x + '\n```' : ''; };
+async function figuraB64(doc, mime, b64) { const s = `data:${mime};base64,${junta(b64).replace(/\s/g, '')}`, im = new Image(); im.src = s; try { await im.decode(); } catch { doc.raras++; return ''; } if (im.width < 90 || im.height < 60) return ''; const id = nuevaImg(doc, 'fig'); doc.datos[id] = await reduceImg(s, 1200); return marca_i(id); }
+async function mdCelda(s, adj, doc) {
+  const out = [], tro = s.replace(/\r/g, '').split(/^(```[^\n]*\n[\s\S]*?^```[ \t]*$)/m);
+  for (const x of tro) {
+    if (/^```/.test(x)) { const l = x.split('\n'); out.push(bloque(l.slice(1, -1).join('\n'), (l[0].match(/^```\s*(\w*)/) || [])[1])); continue; }
+    const im = []; let y = x.replace(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)|<img[^>]*src=["']([^"']+)["'][^>]*>/g, (m, a, b) => { im.push(a || b); return `\n\n⟦n:${im.length - 1}⟧\n\n`; });
+    y = y.replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[a-z][^>]*>/gi, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, '$1$2').replace(/^(#{1,6}\s.*)$/gm, '\n$1\n').replace(/(\$\$)?\s*(\\begin\{(equation|align|gather)\*?\}[\s\S]*?\\end\{\3\*?\})\s*(\$\$)?/g, (m, a, b) => `\n\n$$${b.replace(/\\(begin|end)\{(equation|gather)\*?\}/g, '').replace(/\n+/g, ' ').trim()}$$\n\n`).replace(/\$\$([^$]+)\$\$/g, (m, a) => `$$${a.replace(/\s+/g, ' ').trim()}$$`);
+    for (let i = 0; i < im.length; i++) { const u = im[i], a = u.startsWith('attachment:') ? adj && adj[decodeURIComponent(u.slice(11))] : null, d = u.match(/^data:(image\/\w+);base64,(.+)$/); const [mi, b] = a ? Object.entries(a)[0] : d ? [d[1], d[2]] : []; const r = mi ? await figuraB64(doc, mi, b) : (doc.enlaces++, ''); y = y.replace(`⟦n:${i}⟧`, () => r); }
+    out.push(y.trim());
+  }
+  return out.filter(Boolean).join('\n\n');
+}
+async function leeNb(s, doc) {
+  let nb; try { nb = JSON.parse(s); } catch { nb = null; } const cs = nb && (nb.cells || nb.worksheets?.flatMap(w => w.cells)); if (!Array.isArray(cs)) throw new Error(t('«{0}» no es un cuaderno Jupyter válido.', doc.nombre));
+  const len = String(nb.metadata?.language_info?.name || nb.metadata?.kernelspec?.language || 'python').toLowerCase().replace(/\W/g, ''), out = [];
+  for (const c of cs) {
+    const src = junta(c.source ?? c.input);
+    if (c.cell_type === 'heading') out.push('## ' + src.trim()); else if (c.cell_type === 'markdown') out.push(await mdCelda(src, c.attachments, doc));
+    else if (c.cell_type === 'code') {
+      out.push(bloque(src.split('\n').filter(l => !/^\s*[!%](pip|conda)\b|^\s*#\s*@title/.test(l)).join('\n'), len));
+      let tx = ''; const im = [];
+      for (const o of c.outputs || []) {
+        if (o.output_type === 'error' || o.output_type === 'pyerr' || o.name === 'stderr' || o.stream === 'stderr') continue; const d = o.data || o;
+        const mi = ['image/png', 'image/jpeg'].find(m => d[m]) || (d.png ? 'png' : ''); if (mi) { im.push(await figuraB64(doc, mi === 'png' ? 'image/png' : mi, d[mi])); continue; }
+        tx += junta(o.text ?? d['text/plain'] ?? '') + '\n';
+      }
+      tx = tx.replace(/\x1b\[[\d;]*m/g, '').trim(); if (tx && !/^<[\w.]+[^>]*>$/.test(tx)) { const l = tx.split('\n'); out.push(t('Salida:') + '\n\n' + bloque(l.slice(0, 25).join('\n').slice(0, 1800) + (l.length > 25 || tx.length > 1800 ? '\n[…]' : ''), 'text')); }
+      out.push(...im);
+    }
+  }
+  return out.filter(Boolean).join('\n\n');
+}
+
 /* ── subtítulos (SRT, VTT) y vídeo: texto con la marca del momento ── */
 function subtitulos(s) {
   const seg = h => h.replace(',', '.').split(':').reduce((a, x) => a * 60 + parseFloat(x), 0), out = []; let ult = '', par = '', t0 = null;
@@ -103,8 +138,9 @@ async function leeVideo(file, prog, idioma) {
 /* leeDoc(file) → {nombre, texto con marcas, imgs: {id: {tipo, orig, tx}}, datos: {id: imagen}, raras, sobran, tr} */
 const esMedia = f => /^(audio|video)\//.test(f.type) || /\.(mp3|wav|m4a|ogg|oga|flac|mp4|mov|webm|mkv|aac|mpga)$/i.test(f.name);
 async function leeDoc(file, prog, idioma) {
-  const doc = {nombre: file.name, texto: '', imgs: {}, datos: {}, raras: 0, sobran: 0, tr: false}, ext = file.name.split('.').pop().toLowerCase();
+  const doc = {nombre: file.name, texto: '', imgs: {}, datos: {}, raras: 0, sobran: 0, enlaces: 0, tr: false}, ext = file.name.split('.').pop().toLowerCase();
   if (ext === 'docx') doc.texto = await leeDocx(file, doc); else if (ext === 'pptx') doc.texto = await leePptx(file, doc); else if (ext === 'pdf') doc.texto = await leePdf(file, doc, prog);
+  else if (ext === 'ipynb') doc.texto = await leeNb(await file.text(), doc);
   else if (['srt', 'vtt'].includes(ext)) doc.texto = subtitulos(await file.text());
   else if (MIMEIMG[ext]) { const id = nuevaImg(doc, 'fig'); doc.datos[id] = await reduceImg(await dataUrl(file), 1600); doc.texto = marca_i(id); }
   else if (esMedia(file)) { doc.texto = await leeVideo(file, prog, idioma); doc.tr = true; }
@@ -150,7 +186,7 @@ function tex2mml(s, bloque) {
     if (/^(text|mathrm|operatorname|textrm|textit|mbox)$/.test(c)) return `<mtext>${esc(crudo())}</mtext>`; if (/^(mathbf|boldsymbol|bm|mathbb|mathcal|mathit)$/.test(c)) return arg();
     if (c === 'left' || c === 'right') { esp(); let d = T[i++] || ''; if (d[0] === '\\') d = TEXOP[d.slice(1)] || ''; return d === '.' ? '' : `<mo>${esc(d)}</mo>`; }
     if (/^(quad|qquad|[,;: !])$/.test(c)) return c === '!' ? '' : `<mspace width="${c === 'quad' ? 1 : c === 'qquad' ? 2 : 0.2}em"/>`; if (/^(limits|nolimits|displaystyle|big|Big|bigl|bigr|Bigl|Bigr|\\)$/.test(c)) return '';
-    if (c === 'begin') { const n = crudo(), F = [[[]]]; if (n === 'array') crudo(); for (esp(); i < T.length && T[i] !== '\\end'; esp()) { if (T[i] === '&') { i++; F.at(-1).push([]); } else if (T[i] === '\\\\') { i++; F.push([[]]); } else { const a = conIdx(); if (a) F.at(-1).at(-1).push(a); } } i++; crudo(); const p = {pmatrix: '()', bmatrix: '[]', vmatrix: '||', cases: '{ '}[n] || '  ', mo = x => x === ' ' ? '' : `<mo>${x}</mo>`; return `<mrow>${mo(p[0])}<mtable>${F.filter(f => f.some(x => x.length)).map(f => `<mtr>${f.map(x => `<mtd>${x.join('')}</mtd>`).join('')}</mtr>`).join('')}</mtable>${mo(p[1])}</mrow>`; }
+    if (c === 'begin') { const n = crudo(), F = [[[]]]; if (n === 'array') crudo(); for (esp(); i < T.length && T[i] !== '\\end'; esp()) { if (T[i] === '&') { i++; F.at(-1).push([]); } else if (T[i] === '\\\\') { i++; F.push([[]]); } else { const a = conIdx(); if (a) F.at(-1).at(-1).push(a); } } i++; crudo(); const p = {pmatrix: '()', bmatrix: '[]', align: '  ', vmatrix: '||', cases: '{ '}[n] || '  ', mo = x => x === ' ' ? '' : `<mo>${x}</mo>`; return `<mrow>${mo(p[0])}<mtable>${F.filter(f => f.some(x => x.length)).map(f => `<mtr>${f.map(x => `<mtd>${x.join('')}</mtd>`).join('')}</mtr>`).join('')}</mtable>${mo(p[1])}</mrow>`; }
     return `<mtext>${esc(k)}</mtext>`;
   }
   const o = []; while (i < T.length) { const a = conIdx(); if (a) o.push(a); esp(); }
@@ -158,4 +194,6 @@ function tex2mml(s, bloque) {
 }
 /* fm(texto): escapa y pinta las fórmulas; «5 $ y 10 $» no es una fórmula */
 const RE_TEX = /\$\$([^$]+)\$\$|\$([^\s$](?:[^$\n]*[^\s$])?)\$/g;
-function fm(s) { s = String(s ?? ''); let o = '', p = 0; for (const m of s.matchAll(RE_TEX)) { const x = m[1] ?? m[2]; if (!m[1] && !/[\\^_=<>+*/|]|^\p{L}{1,2}$|^\p{L}\(|[∑∫√≤≥≠≈α-ωΑ-Ω]/u.test(x)) continue; o += esc(s.slice(p, m.index)) + tex2mml(x, !!m[1]); p = m.index + m[0].length; } return o + esc(s.slice(p)); }
+const RE_COD = /```(\w*)[ \t]*\n([\s\S]*?)\n?```|`([^`\n]+)`/g;
+function fm(s) { s = String(s ?? ''); let o = '', p = 0; for (const m of s.matchAll(RE_COD)) { o += fmx(s.slice(p, m.index)) + (m[3] !== undefined ? `<code>${esc(m[3])}</code>` : `<pre class="sg-cod${m[1] === 'text' ? ' sal' : ''}" tabindex="0"><code>${esc(m[2])}</code></pre>`); p = m.index + m[0].length; } return o + fmx(s.slice(p)); }
+function fmx(s) { let o = '', p = 0; for (const m of s.matchAll(RE_TEX)) { const x = m[1] ?? m[2]; if (!m[1] && !/[\\^_=<>+*/|]|^\p{L}{1,2}$|^\p{L}\(|[∑∫√≤≥≠≈α-ωΑ-Ω]/u.test(x)) continue; o += esc(s.slice(p, m.index)) + tex2mml(x, !!m[1]); p = m.index + m[0].length; } return o + esc(s.slice(p)); }

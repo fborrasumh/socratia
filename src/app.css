@@ -85,3 +85,5 @@ body.est .solo-p,body:not(.est) .solo-e{display:none}
 .sg-mini{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.sg-mini img{height:84px;border:1px solid var(--linea);border-radius:6px}
 .sg-lec figure{margin:14px 0}.sg-lec img{max-width:100%;border:1px solid var(--linea);border-radius:10px;background:#fff}.nu-tr img{margin-top:8px}.nu-tr .sg-lec{margin-top:8px}
 math{font-size:1.08em}math[display=block]{margin:10px 0;overflow-x:auto;max-width:100%}.sg-lote{margin:0 0 12px!important}
+/* código */
+.sg-cod{white-space:pre;overflow-x:auto;max-width:100%;background:#0B1C2E;color:#E3EDF6;border-radius:10px;padding:12px 14px;margin:10px 0;font:13.5px/1.55 var(--mono);text-align:left}.sg-cod.sal{background:var(--papel);color:var(--tinta);border:1px solid var(--linea)}.sg-cod code{font:inherit;background:none;color:inherit;padding:0}code{font-family:var(--mono);font-size:.92em}.nu-op>span,.nu-q,.sg-ops li,.nu-msg{min-width:0}

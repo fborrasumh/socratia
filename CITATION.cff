@@ -4,7 +4,7 @@ title: "SocratIA"
 abstract: "Convierte la guía docente y los apuntes de una asignatura en micropíldoras con preguntas verificadas y tutor socrático, mediante un grafo de tareas de IA en el navegador."
 type: software
 doi: "10.5281/zenodo.25547250"
-version: "1.1.0"
+version: "1.2.0"
 date-released: "2026-12-23"
 license: MIT
 url: "https://fborrasumh.github.io/socratia/"

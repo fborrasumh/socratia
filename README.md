@@ -10,7 +10,7 @@ Convierte los apuntes de una asignatura universitaria en micropíldoras con tuto
 
 ## Qué hace
 
-1. **Asignatura.** Se suben la guía docente y los apuntes: Word, PDF, PowerPoint, texto, fotos, subtítulos (SRT, VTT), audio o vídeo. La IA extrae los resultados de aprendizaje y el código comprueba que cada uno aparece en la guía.
+1. **Asignatura.** Se suben la guía docente y los apuntes: Word, PDF, PowerPoint, cuadernos Jupyter, texto, fotos, subtítulos (SRT, VTT), audio o vídeo. La IA extrae los resultados de aprendizaje y el código comprueba que cada uno aparece en la guía.
 2. **Plan.** Estimación de llamadas, tokens y coste antes de gastar nada, con tope de tokens. Se elige un modelo para escribir y otro para revisar.
 3. **Grafo.** Se ve trabajar en directo y se puede detener y continuar sin pagar dos veces lo hecho.
 4. **Revisión.** El profesorado lee, edita, aprueba o descarta cada micropíldora. Se pueden aprobar todas de una vez; la app lo avisa, lo deja anotado en la entrega y permite deshacerlo.
@@ -22,6 +22,7 @@ El **estudiante** predice, lee el fragmento de los apuntes, responde (corrige el
 
 - **Ecuaciones de Word y PowerPoint:** las convierte el código a LaTeX, sin IA. Se muestran como MathML.
 - **Figuras, fórmulas dibujadas, fotos y páginas escaneadas:** el código las detecta; con permiso expreso, una IA con visión las transcribe. El profesorado corrige el texto junto a la imagen. En las páginas de PDF, el código compara la transcripción con el texto que trae el fichero y avisa si coincide menos del 70 % de las palabras.
+- **Cuadernos Jupyter (.ipynb):** celdas de texto con sus fórmulas, código y salidas guardadas, incluidos los gráficos. No se ejecuta nada. Se omiten errores y avisos, y las salidas largas se recortan a 25 líneas. Las claves de API que aparezcan se tapan. Con un enlace (Colab), el estudiante abre el cuaderno.
 - **Audio y vídeo:** se transcriben con OpenAI o Gemini (Claude no transcribe), en tramos de 3 minutos. Con un enlace al vídeo, el estudiante lo abre en ese momento.
 - **En la app del estudiante** se ven las figuras en su sitio y la página original de los PDF leídos así.
 - Si la cita de una pregunta sale de algo que leyó la IA, la revisión lo avisa: la comprobación literal es entonces contra la transcripción, no contra el original.
@@ -81,7 +82,7 @@ Fernando Borrás Rocher (Universidad Miguel Hernández de Elche), ORCID [0000-00
 
 ## Cómo citar
 
-Borrás Rocher, F. (2026). *SocratIA* (v1.1.0) [Software]. https://doi.org/10.5281/zenodo.25547250
+Borrás Rocher, F. (2026). *SocratIA* (v1.2.0) [Software]. https://doi.org/10.5281/zenodo.25547250
 
 ## Licencia
 
